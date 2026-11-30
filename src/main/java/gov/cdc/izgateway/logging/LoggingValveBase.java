@@ -14,7 +14,6 @@ import org.apache.catalina.Globals;
 import org.apache.catalina.connector.Request;
 import org.apache.catalina.connector.Response;
 import org.apache.catalina.valves.ValveBase;
-import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.slf4j.MDC;
 import org.springframework.http.HttpHeaders;
@@ -39,22 +38,22 @@ public abstract class LoggingValveBase extends ValveBase implements EventCreator
     public static final String SESSION_ID = "sessionId";
 	/** The MDC key for the request method identifier */
     public static final String METHOD = "method";
-	/** The MDC key for the IP address of the sender */
+	/** The MDC key for the IP address of the direct peer (behind a load balancer, the load balancer's address) */
     public static final String IP_ADDRESS = "ipAddress";
+	/** The MDC key for the IP address of the original caller (see {@link ClientIpResolver}) */
+    public static final String CLIENT_IP_ADDRESS = "clientIpAddress";
 	/** The MDC key for the request URI */
 	public static final String REQUEST_URI = "requestUri";
 	/** The MDC key for the common name of the associated certificate */
 	public static final String COMMON_NAME = "commonName";
 	/** The MDC Events to save and restore when overriding them */
 	public static final List<String> MDC_EVENTS = 
-		Collections.unmodifiableList(Arrays.asList(EVENT_ID, SESSION_ID, METHOD, IP_ADDRESS, REQUEST_URI, COMMON_NAME));
+		Collections.unmodifiableList(Arrays.asList(EVENT_ID, SESSION_ID, METHOD, IP_ADDRESS, CLIENT_IP_ADDRESS, REQUEST_URI, COMMON_NAME));
 
     protected PrincipalService principalService;
 
     // Keep mappings for at most one minute.
     private static final int MAX_AGE = 60 * 1000;
-    // HTTP Headers for IP Address, Host and Protocol values
-	private static final String X_FORWARDED_FOR = "x-forwarded-for";
 
     private Map<String, LoggingValveEvent> map = new LinkedHashMap<>();
     
@@ -112,6 +111,9 @@ public abstract class LoggingValveBase extends ValveBase implements EventCreator
         TransactionData t = createTransactionData(req);
 
         SourceInfo source = setSourceInfoValues(req, t);
+        // Set the caller's addresses before authentication, so that log messages written
+        // while authenticating (e.g., rejected credentials) identify where the request came from.
+        setMdcIpAddresses(req, source);
 
         // Set RequestContext values.
         IzgPrincipal p = getPrincipal(req);
@@ -242,8 +244,19 @@ public abstract class LoggingValveBase extends ValveBase implements EventCreator
         MDC.put(REQUEST_URI, req.getRequestURI());
         MDC.put(METHOD, req.getMethod());
         MDC.put(IP_ADDRESS, req.getRemoteAddr());
+        MDC.put(CLIENT_IP_ADDRESS, ClientIpResolver.getClientIpAddress(req));
 	}
-	
+
+	/**
+	 * Put the direct peer and original caller IP addresses into the MDC.
+	 * @param req	The request
+	 * @param source	The source info, whose ipAddress has already been resolved to the original caller
+	 */
+	private void setMdcIpAddresses(Request req, SourceInfo source) {
+        MDC.put(IP_ADDRESS, req.getRemoteAddr());
+        MDC.put(CLIENT_IP_ADDRESS, source.getIpAddress());
+	}
+
 	protected void clearMdcValues() {
         // Remove Added MDC Keys
         MDC.remove(EventId.EVENTID_KEY);
@@ -252,6 +265,7 @@ public abstract class LoggingValveBase extends ValveBase implements EventCreator
         MDC.remove(REQUEST_URI);
         MDC.remove(METHOD);
         MDC.remove(IP_ADDRESS);
+        MDC.remove(CLIENT_IP_ADDRESS);
     }
 
     protected SourceInfo setSourceInfoValues(Request req, TransactionData t) {
@@ -259,15 +273,9 @@ public abstract class LoggingValveBase extends ValveBase implements EventCreator
         SourceInfo source = t.getSource();
         source.setCipherSuite((String) req.getAttribute(Globals.CIPHER_SUITE_ATTR));
         source.setHost(req.getRemoteHost());
-        source.setIpAddress(
-        	StringUtils.substringBefore(
-    			StringUtils.defaultIfEmpty(
-    				req.getHeader(X_FORWARDED_FOR), 
-    				req.getRemoteAddr()
-    			),
-    			","
-        	).trim()
-        );
+        // The original caller, not the load balancer. Uses the rightmost X-Forwarded-For
+        // entry (the one our load balancer appended), never the caller-supplied leftmost one.
+        source.setIpAddress(ClientIpResolver.getClientIpAddress(req));
         return source;
     }
 

@@ -27,11 +27,11 @@
 - [x] 5.2 In `izgw-transform`, build and test against the new izgw-core snapshot (`mvn clean verify -DskipDependencyCheck=true`). Verify that the build passes with no configuration change, and that `TlsCertHotReloadTests` passes.
 - [x] 5.3 In `izgw-transform/docs/CONFIGURATION_REFERENCE.md`, add rows for `CLIENT_SSL_ENABLED_PROTOCOLS` (`client.ssl.enabled-protocols`, default `TLSv1.2,TLSv1.3`) and `CLIENT_SSL_CIPHERS` (`client.ssl.ciphers`, default the 10 suites). State that the YAML list form and the comma-separated form both work. Verify that the table renders in a Markdown preview.
 
-## 6. Regression test in dev
+## 6. Regression test (local Hub, then dev CI)
 
-- [ ] 6.1 Deploy the Hub and the Transformation Service with the new izgw-core snapshot to dev. Send a test message to each outbound destination. Verify that each destination connects, and record the negotiated protocol of each destination from the logs (with `client.ssl.debug` or the connection logs). Note: the dev IIS destinations are loopbacks to the mock IIS in the Hub. Each connection goes out through the new outbound client and back in through our own inbound endpoint (the load balancer or Tomcat). Thus this test proves the new client in a real deployment and a mutual TLS handshake against our endpoint. Record the negotiated protocol and do not assume TLS 1.3. It does not prove compatibility with jurisdiction IIS servers.
-- [ ] 6.2 In dev, use the Hub functions that use the JVM default context: the Elastic status repository, Azure Blob (ADS), and the database connection. Verify that each function works.
-- [ ] 6.3 In dev, set `CLIENT_SSL_ENABLED_PROTOCOLS=TLSv1.2` on the Hub and restart it. Send a test message to a destination that supports TLS 1.3. Verify that the connection negotiates `TLSv1.2` (this is the rollback procedure in the design). Then remove the variable and restart the Hub.
+- [ ] 6.1 Run the Hub locally with the new izgw-core snapshot and `client.ssl.debug=true`. Run the Newman `Working` folder with `testing/scripts/localhost_for_2.0.postman_environment.json`. Verify that all requests pass. From the debug log, record the negotiated protocol for the `dev` destination and for the CDC DEX staging destination. Do not assume TLS 1.3. Note: the `dev` IIS destination is a loopback to the mock IIS in the deployed dev Hub. CDC DEX staging is the only destination that is not ours. Thus this test does not prove compatibility with jurisdiction IIS servers.
+- [ ] 6.2 On the local Hub, set `CLIENT_SSL_ENABLED_PROTOCOLS=TLSv1.2` and restart. Send a test message to the `dev` destination. Verify that the connection negotiates `TLSv1.2` (this is the rollback procedure in the design). Then remove the variable.
+- [ ] 6.3 After izgw-core is pushed and the snapshot is published, start a Hub CI run. Verify that the deployment check (logging client connected) and the Newman `Smoke Test` and `Working` folders pass in dev. These cover the outbound destinations, Elastic, DynamoDB, and ADS (the DEX mock and CDC DEX staging). Send one test message through the Transformation Service in dev, because the Hub CI does not test it.
 
 ## Workflow follow-up
 

@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-This is the single instruction file for AI coding agents (Claude Code and GitHub Copilot) in this repository. `.github/copilot-instructions.md` is an exact copy, kept for Copilot clients that do not read `CLAUDE.md`. Edit only this file, then run `cp CLAUDE.md .github/copilot-instructions.md`. A CI check fails the pull request if the two differ.
+This is the single instruction file for AI coding agents (Claude Code and GitHub Copilot) in this repository. `.github/copilot-instructions.md` is an exact copy, kept for Copilot clients that do not read `CLAUDE.md`. Edit only the root `CLAUDE.md` (never the copy), then run `cp CLAUDE.md .github/copilot-instructions.md`. A CI check fails the pull request if the two differ.
 
 `izgw-core` (`gov.cdc.izgw:izgw-core`) is a Java 21 / Spring Boot 4 library jar. It holds the code that the IZ Gateway Hub (`izgw-hub`) and the Transformation Service (`izgw-transform`) share: the SOAP message model and sender, the Tomcat logging and access-control valves, certificate and JWT principals, OCSP revocation checks, BC-FIPS key and trust stores, DynamoDB base types, and structured logging. It is not a runnable application. It is published to GitHub Packages, and its parent POM is `izgw-bom`.
 

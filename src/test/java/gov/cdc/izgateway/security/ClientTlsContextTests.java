@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
+
 import javax.net.ssl.SSLContext;
 
 import org.junit.jupiter.api.AfterEach;
@@ -49,6 +51,15 @@ class ClientTlsContextTests {
 		SSLContext ctx = TlsTestSupport.outbound("TLSv1.2").getSSLContext();
 		assertThat(System.getProperty("jdk.tls.client.protocols")).isEqualTo("TLSv1.2");
 		assertThat(enabledProtocols(ctx)).containsExactly("TLSv1.2");
+	}
+
+	@Test
+	void enabledCipherSuitesComeFromTheConfiguredList() throws Exception {
+		SSLContext ctx = TlsTestSupport.outbound(null).getSSLContext();
+		List<String> configured = List.of(System.getProperty("jdk.tls.client.cipherSuites").split(","));
+		assertThat(TlsTestSupport.clientEngine(ctx).getEnabledCipherSuites())
+			.isSubsetOf(configured)
+			.contains("TLS_AES_256_GCM_SHA384", "TLS_AES_128_GCM_SHA256");
 	}
 
 	@Test

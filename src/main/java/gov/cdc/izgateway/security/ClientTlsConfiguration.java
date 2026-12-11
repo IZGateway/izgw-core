@@ -40,10 +40,10 @@ public class ClientTlsConfiguration {
 	private int monitoringPeriod;
 
 	/** Comma-separated list of outbound cipher suites, bound from {@value #CIPHERS_PROPERTY}. */
-	private String cipherSuites;
+	private final String cipherSuites;
 
 	/** Comma-separated list of outbound protocols, bound from {@value #PROTOCOLS_PROPERTY}. */
-	private String protocols;
+	private final String protocols;
 
 	@Value("${security.enable-ocsp:false}")
 	private boolean ocspEnabled;

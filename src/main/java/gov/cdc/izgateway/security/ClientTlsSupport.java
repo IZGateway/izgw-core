@@ -155,8 +155,11 @@ public class ClientTlsSupport implements InitializingBean {
 		try {
 			KeyStore trustStore = loadTrustStore(reload);
 			TrustManager[] tm = { getTrustManager(trustStore) };
-			// Force to TSLv1.2 or higher
-			sslContext = SSLContext.getInstance("TLSv1.2", BCJSSE);
+			// Request "TLS", not a specific version. A version-specific context (for example "TLSv1.2")
+			// gives BCJSSE an explicit protocol list and ignores jdk.tls.client.protocols. With "TLS",
+			// the enabled protocols come from jdk.tls.client.protocols, which afterPropertiesSet() sets
+			// from client.ssl.enabled-protocols.
+			sslContext = SSLContext.getInstance("TLS", BCJSSE);
 			sslContext.init(getKeyManagerFactory(reload).getKeyManagers(), tm, null);
 		}  catch (GeneralSecurityException e) {
 			log.error(Markers2.append(e), "Cannot create SSL Context: {}", e.getMessage());

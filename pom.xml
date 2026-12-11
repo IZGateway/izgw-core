@@ -454,7 +454,34 @@
 					<includes>
 						<include>**/*Tests.java</include>
 					</includes>
+					<excludes>
+						<!-- Runs only in the fips-tests execution, in its own JVM -->
+						<exclude>**/ClientTlsFipsTests.java</exclude>
+					</excludes>
 				</configuration>
+				<executions>
+					<execution>
+						<!-- FIPS approved-only mode is JVM-wide and is read when the BC FIPS module loads,
+							 so these tests need their own JVM with the property set at startup. -->
+						<id>fips-tests</id>
+						<goals>
+							<goal>test</goal>
+						</goals>
+						<configuration>
+							<argLine>${surefire.argLine} -Dorg.bouncycastle.fips.approved_only=true</argLine>
+							<reuseForks>false</reuseForks>
+							<systemPropertyVariables combine.children="append">
+								<izgw.fips.tests>true</izgw.fips.tests>
+							</systemPropertyVariables>
+							<!-- <test> pins this execution, so -Dtest=X on the command line does not also run X here -->
+							<test>ClientTlsFipsTests</test>
+							<includes combine.self="override">
+								<include>**/ClientTlsFipsTests.java</include>
+							</includes>
+							<excludes combine.self="override"/>
+						</configuration>
+					</execution>
+				</executions>
 			</plugin>
 			<plugin>
 				<!-- Since all libraries are deliverable, this should in fact be the only dependency check required. -->

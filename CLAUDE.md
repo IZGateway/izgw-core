@@ -14,7 +14,7 @@ This is the single instruction file for AI coding agents (Claude Code and GitHub
 - **`dependency-suppression.xml`:** don't add an entry without a stated justification (CVE, why it doesn't apply, ticket).
 - **Versions:** `develop` carries `X.Y.Z-SNAPSHOT`, and a release is plain `X.Y.Z` (`RELEASING.md`). The comment above `<version>` in `pom.xml` describes branch-labelled versions. It is out of date, so ignore it.
 - **Logging:** use `@Slf4j` with `Markers2.append(...)` (`logging.markers`) for structured JSON logs. Never use `System.out`.
-- **OpenSpec:** the `/opsx:*` skills are in `.claude/skills/` and `.github/skills/`. Use them only when asked. Before you change TLS certificate reloading, read `openspec/specs/tls-cert-hot-reload/spec.md`.
+- **OpenSpec:** This repo requires the OpenSpec CLI **2.0.0 or later**. The `openspec-*` skills drive the workflow. OpenSpec installs them globally on each machine (for Claude Code, in `~/.claude/skills/`), and this repo does not contain them. Use them only when asked. Before any OpenSpec work, run `openspec --version`. If the command is missing, the version is below 2.0.0, or the `openspec-*` skills are not available, stop and tell the user to upgrade (`npm install -g @fission-ai/openspec@latest`, then `openspec update` in this repo). Before you change TLS certificate reloading, read `openspec/specs/tls-cert-hot-reload/spec.md`.
 - **Git:** work on a feature branch off `develop` that is named after the Jira ticket (e.g. `IGDD-3604_log_client_ip_from_xff`). Commit only when asked. Follow the history for messages: `IGDD-NNNN: summary`, or a conventional commit such as `fix(logging): summary (IGDD-NNNN)`. Never push to `develop` or `main`. Never tag or start a release.
 
 ## Commands

@@ -221,6 +221,9 @@ public class HL7Utils {
 		}
 	}
 
+	/** Delimiters that only occur inside an HL7 field. A segment name cannot follow them. */
+	private static final String WITHIN_FIELD_DELIMITERS = "^~&_";
+
 	private enum ParseState {
 		CANNOT_START_SEGMENT,
 		CAN_START_SEGMENT,
@@ -247,6 +250,10 @@ public class HL7Utils {
 		// Identify segment starts in text messages using the case sensitive pattern /[^a-zA-Z0-9][A-Z]{3}\|/
 		// (a non-alphanumeric character, followed by three uppercase alphabetic characters followed by a vertical bar |).
 		// identify segment ends at either \r or \n or next segment start.
+		// A segment name cannot start immediately after ^, ~, & or _. Those characters are inside a field,
+		// for example the K11 in an MSH-9 value of RSP^K11^RSP_K11.
+		// Some systems report the segment separator as the two characters backslash and r (or n) instead
+		// of a carriage return. That text is also a separator, it is not the start of a segment name.
 		if (message == null) {
 			return null;
 		}
@@ -279,17 +286,22 @@ public class HL7Utils {
 		case CANNOT_START_SEGMENT: // Not ready to start segment
 			b.append(c);
 			if (!Character.isLetterOrDigit(c)) {
-				return ParseState.CAN_START_SEGMENT;
+				return afterDelimiter(c);
 			}
 			return state;
 		case CAN_START_SEGMENT: // Ready to start segment
 			if (Character.isLetterOrDigit(c)) {
+				if (isEscapedLineEnd(b, c)) {
+					// The text \r or \n is a separator, the next character can start a segment.
+					b.append(c);
+					return state;
+				}
 				save.setLength(0);
 				save.append(c);
 				return ParseState.WITHIN_SEGMENT;	// Started segment delimiter
 			} 
 			b.append(c);
-			return state;
+			return afterDelimiter(c);
 		case WITHIN_SEGMENT: // within a segment
 			save.append(c);
 			if (Character.isLetterOrDigit(c)) {
@@ -300,7 +312,7 @@ public class HL7Utils {
 			} 
 			b.append(save.toString());
 			save.setLength(0);
-			return ParseState.CAN_START_SEGMENT;
+			return afterDelimiter(c);
 		case END_SEGMENT_NAME: // waiting for |
 			save.append(c);
 			String seg = save.toString();
@@ -318,7 +330,7 @@ public class HL7Utils {
 			if (Character.isLetterOrDigit(c)) {
 				return ParseState.CANNOT_START_SEGMENT;
 			}
-			return ParseState.CAN_START_SEGMENT;
+			return afterDelimiter(c);
 		case CHOMP_TO_DELIMITER: // within a segment until \n or \r
 			if (c == '\n' || c == '\r') {
 				b.append(c);
@@ -328,5 +340,24 @@ public class HL7Utils {
 		default:
 			return state;
 		}
+	}
+
+	/**
+	 * Get the state that follows a character that is not a letter or a digit.
+	 * @param c	The character
+	 * @return CANNOT_START_SEGMENT after a delimiter that only occurs inside a field, otherwise CAN_START_SEGMENT
+	 */
+	private static ParseState afterDelimiter(char c) {
+		return WITHIN_FIELD_DELIMITERS.indexOf(c) >= 0 ? ParseState.CANNOT_START_SEGMENT : ParseState.CAN_START_SEGMENT;
+	}
+
+	/**
+	 * Find out if a character completes the text \r or \n.
+	 * @param b	The text before the character
+	 * @param c	The character
+	 * @return true if c is r or n and the character before it is a backslash
+	 */
+	private static boolean isEscapedLineEnd(StringBuilder b, char c) {
+		return (c == 'r' || c == 'n') && !b.isEmpty() && b.charAt(b.length() - 1) == '\\';
 	}
 }

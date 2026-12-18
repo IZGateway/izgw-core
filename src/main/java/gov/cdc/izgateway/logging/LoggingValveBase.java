@@ -134,9 +134,10 @@ public abstract class LoggingValveBase extends ValveBase implements EventCreator
         try {
             handleSpecificInvoke(req, resp, source);
         } catch (Exception ex) {
-            log.error(Markers2.append(ex), "Uncaught Exception during invocation", ex);
+            // Markers2 writes the masked stack trace. Do not pass ex again, the encoder would add an unmasked one.
+            log.error(Markers2.append(ex), "Uncaught Exception during invocation");
         } catch (Error err) {  // NOSONAR OK to Catch Error here
-            log.error(Markers2.append(err), "Error during invocation", err);
+            log.error(Markers2.append(err), "Error during invocation");
         } finally {
             // Log first, then clean up MDC!
             if (t != null && !RequestContext.isLoggingDisabled()) {

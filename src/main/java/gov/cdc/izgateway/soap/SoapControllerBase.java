@@ -60,6 +60,7 @@ import gov.cdc.izgateway.soap.message.SubmitSingleMessageRequest;
 import gov.cdc.izgateway.soap.message.SubmitSingleMessageResponse;
 import gov.cdc.izgateway.soap.net.SoapMessageConverter.SoapConversionException;
 import gov.cdc.izgateway.soap.net.SoapMessageReader.SoapParseException;
+import gov.cdc.izgateway.utils.HL7Utils;
 import gov.cdc.izgateway.utils.HL7Utils.HL7Message;
 import gov.cdc.izgateway.utils.JsonUtils;
 import io.swagger.v3.oas.annotations.Operation;
@@ -245,10 +246,12 @@ public abstract class SoapControllerBase {
 			return fault;
 		}
 		lastLoggedFault.set(fault);
+		// The fault text can contain HL7 content from the destination. Mask it before it goes to the log.
+		String causeMessage = HL7Utils.maskSegments(getCauseMessage(fault));
 		if (fault instanceof HasDestinationUri dcf) {
-			log.error(Markers2.append(fault, "destinationUrl", dcf.getDestinationUri()), "{} occured during processing: {}", fault.getClass().getSimpleName(), getCauseMessage(fault));
+			log.error(Markers2.append(fault, "destinationUrl", dcf.getDestinationUri()), "{} occured during processing: {}", fault.getClass().getSimpleName(), causeMessage);
 		} else {
-			log.error(Markers2.append(fault), "{} occured during processing: {}", fault.getClass().getSimpleName(), getCauseMessage(fault));
+			log.error(Markers2.append(fault), "{} occured during processing: {}", fault.getClass().getSimpleName(), causeMessage);
 		}
 		TransactionData tData = RequestContext.getTransactionData();
 		if (tData == null) {
@@ -276,7 +279,7 @@ public abstract class SoapControllerBase {
 		if (fault instanceof Fault f) {
 			return f;
 		}
-		log.error(Markers2.append(fault), "Unexpected Exception: {}", fault.getMessage());
+		log.error(Markers2.append(fault), "Unexpected Exception: {}", HL7Utils.maskSegments(fault.getMessage()));
 		return new UnexpectedExceptionFault(fault, "An unexpected exception occured");
 	}
 

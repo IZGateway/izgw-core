@@ -186,7 +186,7 @@ public class SoapMessageWriter {
 	
 	/**
 	 * Mask any HL7 segment content in fault text that may contain PHI.
-	 * Applied when filtering=true to Detail, Diagnostics, and Original fields.
+	 * Applied when filtering=true to Reason, Summary, Detail, Diagnostics, and Original fields.
 	 * @param text	The fault text to mask
 	 * @return	The text with HL7 PHI segments masked
 	 */
@@ -241,7 +241,7 @@ public class SoapMessageWriter {
 					writeOptionalTextElement("Detail", maskFaultText(f.getDetail()));
 			}
 			writeNoNamespaceElement("EventID", MDC.get(EventId.EVENTID_KEY));
-			writeNoNamespaceElement("Summary", StringUtils.join(f.getSummary().split("\\s+")));
+			writeNoNamespaceElement("Summary", StringUtils.join(maskFaultText(f.getSummary()).split("\\s+")));
 				writeNoNamespaceElement("Detail", maskFaultText(f.getDetail()));
 				writeNoNamespaceElement("Diagnostics", maskFaultText(f.getDiagnostics()));
 			writeNoNamespaceElement("Retry", f.getRetry());

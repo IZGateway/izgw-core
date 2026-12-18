@@ -73,7 +73,7 @@ public class HostInfo {
     		}
     		setHostAndIpAddressFromUrl(new URI(url).toURL());
     	} catch (MalformedURLException | URISyntaxException | IllegalArgumentException ex) {
-            log.error(Markers2.append(ex), "Malformed URL: {}", url, ex);
+            log.error(Markers2.append(ex), "Malformed URL: {}", url);
 			setAddressUnknown();
     	}
     }

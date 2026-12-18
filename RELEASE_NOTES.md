@@ -1,3 +1,15 @@
+## [3.11.0] - 2026-12-18
+
+### Changes
+- IGDD-4083: Mask HL7 content in exception text written to the logs ([#128](https://github.com/IZGateway/izgw-core/pull/128))
+- chore(deps): security patch updates 2026-12-15 ([#126](https://github.com/IZGateway/izgw-core/pull/126))
+- IGDD-2347: Consolidate agent instructions into root CLAUDE.md ([#124](https://github.com/IZGateway/izgw-core/pull/124))
+- chore(deps): security patch updates 2026-12-08 ([#122](https://github.com/IZGateway/izgw-core/pull/122))
+- IGDD-3604 Log the actual client IP ([#120](https://github.com/IZGateway/izgw-core/pull/120))
+- IGDD-3336: Serialize SOAP payloads before async logging ([#119](https://github.com/IZGateway/izgw-core/pull/119))
+- IGDD-2764: Nightly security updates (patch + minor) with auto-merge, via shared workflows ([#117](https://github.com/IZGateway/izgw-core/pull/117))
+- chore(deps): security patch updates 2026-11-18 ([#116](https://github.com/IZGateway/izgw-core/pull/116))
+
 ## [3.10.0] - 2026-11-25
 
 ### Changes

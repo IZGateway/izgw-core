@@ -270,7 +270,8 @@ public class HL7Utils {
 		} catch (IOException e) {
 			// Never happens
 		}
-		if (!save.isEmpty()) {
+		if (!save.isEmpty() && state != ParseState.CHOMP_TO_DELIMITER) {
+			// In CHOMP_TO_DELIMITER the saved character is part of the masked content.
 			b.append(save);
 		}
 		return b.toString();
@@ -333,8 +334,20 @@ public class HL7Utils {
 			return afterDelimiter(c);
 		case CHOMP_TO_DELIMITER: // within a segment until \n or \r
 			if (c == '\n' || c == '\r') {
+				save.setLength(0);
 				b.append(c);
 				return ParseState.CAN_START_SEGMENT;
+			}
+			if (isEscapedLineEnd(save, c)) {
+				// The text \r or \n also ends the segment. Keep the separator, the next segment can follow it.
+				b.append(save).append(c);
+				save.setLength(0);
+				return ParseState.CAN_START_SEGMENT;
+			}
+			// Remember a backslash, it can be the start of the text \r or \n. Discard all other content.
+			save.setLength(0);
+			if (c == '\\') {
+				save.append(c);
 			}
 			return state;
 		default:

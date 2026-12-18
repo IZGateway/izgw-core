@@ -57,6 +57,29 @@ class HL7UtilsTests {
 	}
 
 	@Test
+	void allowedSegmentAfterAMaskedSegmentStaysWithEachSeparator() {
+		for (String separator : new String[] { "\r", "\n", "\\r", "\\n" }) {
+			assertEquals(MASKED_QPD + separator + MSA,
+				HL7Utils.maskSegments(QPD + separator + MSA), "Separator " + separator);
+		}
+	}
+
+	@Test
+	void maskedSegmentAfterAMaskedSegmentIsMaskedWithEachSeparator() {
+		for (String separator : new String[] { "\r", "\n", "\\r", "\\n" }) {
+			assertEquals(MASKED_QPD + separator + "PID|...[masked]..." + separator + MSA,
+				HL7Utils.maskSegments(QPD + separator + "PID|1||12345^^^TESTFAC^MR||DOE^JANE" + separator + MSA),
+				"Separator " + separator);
+		}
+	}
+
+	@Test
+	void backslashInAMaskedSegmentIsNotInTheResult() {
+		assertEquals(MASKED_QPD, HL7Utils.maskSegments("QPD|DOE^JANE\\"));
+		assertEquals(MASKED_QPD, HL7Utils.maskSegments("QPD|DOE\\T\\JANE\\\\"));
+	}
+
+	@Test
 	void segmentAfterOtherTextIsMasked() {
 		assertEquals("Original HL7 Response: " + MASKED_QPD, HL7Utils.maskSegments("Original HL7 Response: " + QPD));
 		assertEquals("Response:" + MASKED_QPD, HL7Utils.maskSegments("Response:" + QPD));

@@ -78,6 +78,18 @@ public class MessageInfo {
 
 	private final boolean filtering;
 	
+	/**
+	 * Serialize the payload now, on the calling thread.
+	 *
+	 * Log appenders may be asynchronous, in which case Jackson would otherwise call
+	 * {@link #getPayload()} on a worker thread that has no request MDC (so the EventID is lost
+	 * from faults) and where a warning logged by a failed serialization could block that same
+	 * worker. Call this on the request thread before the message is logged.
+	 */
+	public void prepareForLogging() {
+		getPayload();
+	}
+
 	public String getPayload() {
 		if (StringUtils.isNotEmpty(payloadString)) {
 			return payloadString;

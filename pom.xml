@@ -13,7 +13,7 @@
 	<!-- Please ensure working brange is labeled <major>.<minor>.<patch>-IGDD-<ticket#>_<ticket-title>-SNAPSHOT
 		release branch is labeled <major>.<minor>.<patch>-izgw-core-SNAPSHOT main
 		branch is labeled <major>.<minor>.<patch>-izgw-core-RELEASE -->
-	<version>3.10.0</version>
+	<version>3.11.0</version>
 	<packaging>jar</packaging>
 	<name>IZ Gateway Core</name>
 	<description>IZ Gateway Core contains the core code for the IZ Gateway Hub and Transformation services</description>
@@ -58,7 +58,24 @@
 		<image.tag>${project.build.finalName}</image.tag>
 		<java.version>21</java.version>
 		<!-- JaCoCo configuration -->
-		<jacoco.version>0.8.13</jacoco.version>
+		<jacoco.version>0.8.16</jacoco.version>
+
+		<!-- Versions owned by this project (not managed by izgw-bom). Kept as properties so the
+		     Security Updates workflow (versions:update-properties) can update them. Which updates
+		     are allowed (patch and minor, never major) comes from the versions-maven-plugin
+		     configuration inherited from izgw-bom.
+		     httpclient4.version is not named httpclient.version on purpose: izgw-bom already uses
+		     httpclient.version for httpclient5, and a property here would override it. -->
+		<commons-fileupload.version>1.6.0</commons-fileupload.version>
+		<commons-collections4.version>4.6.0</commons-collections4.version>
+		<httpclient4.version>4.5.14</httpclient4.version>
+		<maven-site-plugin.version>3.22.0</maven-site-plugin.version>
+		<maven-deploy-plugin.version>3.2.0</maven-deploy-plugin.version>
+		<dependency-check-maven.version>12.2.2</dependency-check-maven.version>
+		<maven-javadoc-plugin.version>3.12.0</maven-javadoc-plugin.version>
+		<maven-project-info-reports-plugin.version>3.9.0</maven-project-info-reports-plugin.version>
+		<maven-jxr-plugin.version>3.6.0</maven-jxr-plugin.version>
+		<maven-surefire-report-plugin.version>3.7.0</maven-surefire-report-plugin.version>
 		<jacoco.jar>${user.home}/.m2/repository/org/jacoco/org.jacoco.agent/${jacoco.version}/org.jacoco.agent-${jacoco.version}.jar</jacoco.jar>
 		<surefire.argLine>
 			-Xmx2048m
@@ -123,7 +140,7 @@
 		<dependency>
 			<groupId>commons-fileupload</groupId>
 			<artifactId>commons-fileupload</artifactId>
-			<version>1.6.0</version>
+			<version>${commons-fileupload.version}</version>
 		</dependency>
 		<dependency>
 			<groupId>commons-io</groupId>
@@ -144,7 +161,7 @@
 		<dependency>
 			<groupId>org.apache.commons</groupId>
 			<artifactId>commons-collections4</artifactId>
-			<version>4.4</version>
+			<version>${commons-collections4.version}</version>
 		</dependency>
 		<dependency>
 			<groupId>org.apache.commons</groupId>
@@ -157,7 +174,7 @@
 		<dependency>
 			<groupId>org.apache.httpcomponents</groupId>
 			<artifactId>httpclient</artifactId>
-			<version>4.5.14</version>
+			<version>${httpclient4.version}</version>
 			<exclusions>
 				<exclusion>
 					<groupId>commons-logging</groupId>
@@ -336,7 +353,7 @@
 				<plugin>
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-site-plugin</artifactId>
-					<version>3.21.0</version>
+					<version>${maven-site-plugin.version}</version>
 				</plugin>
 				<plugin>
 					<groupId>org.jacoco</groupId>
@@ -437,7 +454,34 @@
 					<includes>
 						<include>**/*Tests.java</include>
 					</includes>
+					<excludes>
+						<!-- Runs only in the fips-tests execution, in its own JVM -->
+						<exclude>**/ClientTlsFipsTests.java</exclude>
+					</excludes>
 				</configuration>
+				<executions>
+					<execution>
+						<!-- FIPS approved-only mode is JVM-wide and is read when the BC FIPS module loads,
+							 so these tests need their own JVM with the property set at startup. -->
+						<id>fips-tests</id>
+						<goals>
+							<goal>test</goal>
+						</goals>
+						<configuration>
+							<argLine>${surefire.argLine} -Dorg.bouncycastle.fips.approved_only=true</argLine>
+							<reuseForks>false</reuseForks>
+							<systemPropertyVariables combine.children="append">
+								<izgw.fips.tests>true</izgw.fips.tests>
+							</systemPropertyVariables>
+							<!-- <test> pins this execution, so -Dtest=X on the command line does not also run X here -->
+							<test>ClientTlsFipsTests</test>
+							<includes combine.self="override">
+								<include>**/ClientTlsFipsTests.java</include>
+							</includes>
+							<excludes combine.self="override"/>
+						</configuration>
+					</execution>
+				</executions>
 			</plugin>
 			<plugin>
 				<!-- Since all libraries are deliverable, this should in fact be the only dependency check required. -->
@@ -445,7 +489,7 @@
 				<artifactId>dependency-check-maven</artifactId>
 				<!-- 9.0 line uses NVD API and requires a key, which has flakey response 
 					right now -->
-				<version>12.1.1</version>
+				<version>${dependency-check-maven.version}</version>
 				<configuration>
 					<!--nvdApiKey>${env.NVDAPIKEY}</nvdApiKey -->
 					<formats>
@@ -473,7 +517,7 @@
 			</plugin>
 			<plugin>
 				<artifactId>maven-deploy-plugin</artifactId>
-				<version>3.1.4</version>
+				<version>${maven-deploy-plugin.version}</version>
 				<configuration>
 					<altDeploymentRepository>github-core::https://maven.pkg.github.com/IZGateway/izgw-core</altDeploymentRepository>
 				</configuration>
@@ -498,7 +542,7 @@
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-javadoc-plugin</artifactId>
-				<version>3.12.0</version>
+				<version>${maven-javadoc-plugin.version}</version>
 				<configuration>
 					<failOnError>false</failOnError>
 					<additionalJOption>-Xdoclint:none</additionalJOption>
@@ -507,7 +551,7 @@
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-project-info-reports-plugin</artifactId>
-				<version>3.6.1</version>
+				<version>${maven-project-info-reports-plugin.version}</version>
 				<reportSets>
 					<reportSet>
 						<reports>
@@ -535,7 +579,7 @@
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-jxr-plugin</artifactId>
-				<version>3.6.0</version>
+				<version>${maven-jxr-plugin.version}</version>
 				<reportSets>
 					<reportSet>
 						<reports>
@@ -548,12 +592,12 @@
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-surefire-report-plugin</artifactId>
-				<version>3.5.3</version>
+				<version>${maven-surefire-report-plugin.version}</version>
 			</plugin>
 			<plugin>
 				<groupId>org.owasp</groupId>
 				<artifactId>dependency-check-maven</artifactId>
-				<version>12.1.1</version>
+				<version>${dependency-check-maven.version}</version>
 				<configuration>
 					<!--nvdApiKey>${env.NVDAPIKEY}</nvdApiKey-->
 					<formats>

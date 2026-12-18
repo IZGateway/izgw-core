@@ -11,6 +11,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.web.bind.annotation.RequestMethod;
 
+import gov.cdc.izgateway.logging.ClientIpResolver;
 import gov.cdc.izgateway.logging.RequestContext;
 import gov.cdc.izgateway.logging.info.HostInfo;
 import gov.cdc.izgateway.service.IAccessControlService;
@@ -86,6 +87,8 @@ public class AccessControlValve extends ValveBase {
             return false;
         }
         String host = req.getRemoteHost();
+        // For log messages: the original caller and, behind a load balancer, the load balancer.
+        String caller = describeCaller(req, host);
         boolean notAdminHeader = false;
         
         Set<String> theRoles = RequestContext.initRoles();
@@ -98,7 +101,7 @@ public class AccessControlValve extends ValveBase {
         
         if (principal == null) {
             if (!isLocalHost(req.getRemoteHost())) {
-            	log.error("Access denied to protected URL {} address by unauthenticated user at {}", path, host);
+            	log.error("Access denied to protected URL {} address by unauthenticated user at {}", path, caller);
                 resp.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
                 return false;
             }
@@ -111,7 +114,7 @@ public class AccessControlValve extends ValveBase {
         if (!notAdminHeader && isLocalHost(req.getRemoteHost())) {
         	theRoles.add(Roles.ADMIN);
     		// Access via localhost implies role = ADMIN.
-    		log.trace("Access granted to protected URL {} address by {} at {}", path, user, host);
+    		log.trace("Access granted to protected URL {} address by {} at {}", path, user, caller);
         	return true;
         }
         String method = req.getMethod();
@@ -119,36 +122,48 @@ public class AccessControlValve extends ValveBase {
         Boolean check = accessControls.checkAccess(user, method, path); 
         // True response means OK to access.
         if (Boolean.TRUE.equals(check)) {
-        	log.trace("Access granted to protected URL {} address by {} at {}", path, user, host);
+        	log.trace("Access granted to protected URL {} address by {} at {}", path, user, caller);
         	updateRoles(user, theRoles);
         	return true;
         }
         
         // Health Checks can come from AWS Infrastructure, so allow them unconditionally.
         if (isHealthCheck(path)) {
-        	log.trace("Access granted to health check {} address by {} at {}", path, user, host);
+        	log.trace("Access granted to health check {} address by {} at {}", path, user, caller);
         	updateRoles(user, theRoles);
         	return true;
         }
         
         // False response means NOT OK to access.
         if (Boolean.FALSE.equals(check)) {
-	        log.error("Access denied to protected URL {} address by {} at {} due to missing roles {}", path, user, host, roles);
+	        log.error("Access denied to protected URL {} address by {} at {} due to missing roles {}", path, user, caller, roles);
 	        resp.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
 	        return false;
         } 
         
         if (isSwagger(path, user)) {
-        	log.trace("Access granted to swagger documentation {} address by {} at {}", path, user, host);
+        	log.trace("Access granted to swagger documentation {} address by {} at {}", path, user, caller);
         	updateRoles(user, theRoles);
         	return true;
         } 
         
         // Null response means path unknown. This could be swagger documentation
-        log.error("Access denied to unknown path {} address by {} at {}", path, user, host);
+        log.error("Access denied to unknown path {} address by {} at {}", path, user, caller);
         resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
         return false;
     }
+
+	/**
+	 * Describe where a request came from for log messages.
+	 * @param req	The request
+	 * @param host	The direct peer (behind a load balancer, the load balancer)
+	 * @return	"client via host" when the original caller differs from the direct peer
+	 * (see {@link ClientIpResolver}), otherwise just host.
+	 */
+	static String describeCaller(HttpServletRequest req, String host) {
+		String client = ClientIpResolver.getClientIpAddress(req);
+		return client == null || client.equals(host) ? host : client + " via " + host;
+	}
 
 	private void updateRoles(String user, Set<String> theRoles) {
 		if (accessControls.isUserInRole(user, Roles.ADMIN)) {

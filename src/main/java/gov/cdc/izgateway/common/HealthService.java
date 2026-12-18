@@ -1,13 +1,17 @@
 package gov.cdc.izgateway.common;
 
+import java.util.concurrent.atomic.AtomicBoolean;
+
 import gov.cdc.izgateway.logging.event.Health;
 import gov.cdc.izgateway.logging.markers.Markers2;
+import gov.cdc.izgateway.utils.CpuInfo;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 public class HealthService {
 	private HealthService() {}
 	private static Health health = new Health();
+	private static final AtomicBoolean cpuLogged = new AtomicBoolean(false);
 
    //overloaded setHealthy method  that is invoked when there is an exception
     public static void setHealthy(Throwable ex) {
@@ -18,6 +22,11 @@ public class HealthService {
     public static void setHealthy(boolean b, String message) {
     	health.setHealthy(b);
     	health.setLastChangeReason(message);
+    	if (b && cpuLogged.compareAndSet(false, true)) {
+    		// Log the processor details once, with the first healthy (startup) message only.
+    		log.info(Markers2.append("health", health, "cpu", CpuInfo.read()), "Server health changed to healthy");
+    		return;
+    	}
         log.info(Markers2.append("health", health), "Server health changed to {}", health.isHealthy() ? "healthy" : "not healthy");
     }
 

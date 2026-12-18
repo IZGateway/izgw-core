@@ -7,6 +7,7 @@ import java.util.List;
 
 import gov.cdc.izgateway.common.HasDestinationUri;
 import gov.cdc.izgateway.soap.fault.Fault;
+import gov.cdc.izgateway.utils.HL7Utils;
 import net.logstash.logback.marker.EmptyLogstashMarker;
 import net.logstash.logback.marker.LogstashMarker;
 import net.logstash.logback.marker.Markers;
@@ -27,6 +28,11 @@ import net.logstash.logback.marker.Markers;
  * log.info(Markers2.append("myInfo", x) "This is the message"); will generate JSON in the form:
  * 
  * { "myInfo": { however Info is marshalled by Jackson }, "message": "This is the message" }
+ *
+ * The text fields written for a Throwable (exceptionMessage, stack_trace, summary, detail and cause)
+ * are masked with {@link HL7Utils#maskSegments(String)} in all modes. A destination can return HL7
+ * content in its fault text, and that content must not reach the logs. Do not also pass the Throwable
+ * as the last argument of the log call: the encoder then writes its own unmasked stack trace.
  */
 public class Markers2 {
     private Markers2() {}
@@ -34,7 +40,8 @@ public class Markers2 {
 	/**
 	 * Append the given objects as LogstashMarkers.
 	 * @param objects The objects to append as markers. If the object is a String, it is used as the 
-	 * field name for the next object. If the object is a Throwable, its details are extracted.
+	 * field name for the next object. If the object is a Throwable, its details are extracted and
+	 * any HL7 segments that may contain PHI are masked.
 	 * To append multiple named objects, provide alternating String and Object parameters.
 	 * @return A LogstashMarker containing the appended objects.
 	 */
@@ -57,12 +64,12 @@ public class Markers2 {
             	t.printStackTrace(w);
             	
 				marker.add(Markers.append("exception", t.getClass().getSimpleName()));
-				marker.add(Markers.append("exceptionMessage", t.getMessage()));
-				marker.add(Markers.append("stack_trace", sw.toString()));
+				marker.add(Markers.append("exceptionMessage", HL7Utils.maskSegments(t.getMessage())));
+				marker.add(Markers.append("stack_trace", HL7Utils.maskSegments(sw.toString())));
 				if (t instanceof Fault fault) {
 					marker.add(Markers.append("faultName", fault.getFaultName()));
-					marker.add(Markers.append("summary", fault.getSummary()));
-					marker.add(Markers.append("detail", fault.getDetail()));
+					marker.add(Markers.append("summary", HL7Utils.maskSegments(fault.getSummary())));
+					marker.add(Markers.append("detail", HL7Utils.maskSegments(fault.getDetail())));
 					marker.add(Markers.append("code", fault.getCode()));
 					marker.add(Markers.append("retry", fault.getRetry()));
 				}
@@ -85,7 +92,7 @@ public class Markers2 {
 			// Collect the causes in order
 			List<String> l = new ArrayList<>();
 			for (t = t.getCause(); t != null; t = t.getCause()) {
-				l.add(String.format("%s: %s", t.getClass().getSimpleName(), t.getMessage()));
+				l.add(String.format("%s: %s", t.getClass().getSimpleName(), HL7Utils.maskSegments(t.getMessage())));
 			}
 			marker.add(Markers.append("cause", l));
 		}

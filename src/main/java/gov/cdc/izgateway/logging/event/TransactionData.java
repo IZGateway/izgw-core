@@ -13,6 +13,7 @@ import gov.cdc.izgateway.common.Constants;
 import gov.cdc.izgateway.configuration.AppProperties;
 import gov.cdc.izgateway.logging.LoggingValveBase;
 import gov.cdc.izgateway.logging.info.DestinationInfo;
+import gov.cdc.izgateway.logging.info.MessageInfo;
 import gov.cdc.izgateway.logging.info.MessageInfo.RequestInfo;
 import gov.cdc.izgateway.logging.info.MessageInfo.ResponseInfo;
 import gov.cdc.izgateway.logging.markers.MarkerObjectFieldName;
@@ -719,12 +720,24 @@ public class TransactionData {
      */
     public void logIt() {
         computeTransactionTimes();
+        // Serialize SOAP payloads here, on the request thread, so asynchronous appenders
+        // do it neither without the request MDC nor re-entrantly on their worker threads.
+        prepareMessageForLogging(serverRequest == null ? null : serverRequest.getWs_request_message());
+        prepareMessageForLogging(clientRequest == null ? null : clientRequest.getWs_request_message());
+        prepareMessageForLogging(clientResponse == null ? null : clientResponse.getWs_response_message());
+        prepareMessageForLogging(serverResponse == null ? null : serverResponse.getWs_response_message());
         if ("GET".equals(MDC.get(LoggingValveBase.METHOD))) {
             // WSDL/schema retrievals are performed on every SOAP invocation by frameworks
             // like STC and Docket; log them at debug so they do not pollute the INFO stream.
             log.debug(Markers2.append("transactionData", this), "{}", getMessage());
         } else {
             log.info(Markers2.append("transactionData", this), "{}", getMessage());
+        }
+    }
+
+    private static void prepareMessageForLogging(MessageInfo info) {
+        if (info != null) {
+            info.prepareForLogging();
         }
     }
 }
